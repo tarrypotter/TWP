@@ -868,7 +868,7 @@ function pbar(){
       + '<button class="nav" data-act="prevPeriod" aria-label="이전 급여">'+svg('chevL')+'</button>'
       + '<div class="lbl">'+label+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'')
       + '<button class="nav" data-act="nextPeriod" aria-label="다음 급여">'+svg('chevR')+'</button>'
-      + (periodIsNow()?'':'<button class="reset" data-act="nowPeriod">다음 급여</button>')
+      + (periodIsNow()?'':'<button class="reset" data-act="nowPeriod">이번 급여</button>')
       + '</div>';
   }
   var now=new Date();
