@@ -526,6 +526,9 @@ mark{background:transparent;color:var(--blood);font-weight:800}
 .toc-n{flex:1 1 auto;font-size:13.5px;font-weight:600;letter-spacing:-.01em}
 .toc-l{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
 .toc-i.is-read .toc-no{color:var(--blood)}
+.toc-i.is-sel{background:color-mix(in srgb,var(--blood) 7%,transparent)}
+.toc-i.is-sel .toc-n{font-weight:800}
+.toc-i.is-sel .toc-p{color:var(--blood);font-weight:700}
 .quote-block{margin:18px 20px 0;padding:15px 16px;border-left:2px solid var(--blood);background:var(--line-2);
   font-family:var(--serif);font-size:13.5px;line-height:1.7;color:var(--ink-2);border-radius:0 10px 10px 0}
 
@@ -695,6 +698,16 @@ body[data-chrome="off"] .r-bottom{transform:translateY(112%);opacity:0}
   padding:calc(74px + env(safe-area-inset-top)) var(--r-mx,22px) 40vh;
 }
 .r-head{padding:6px 0 26px;margin-bottom:22px;border-bottom:1px solid var(--r-line)}
+.r-dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5;transition:opacity .2s linear}
+.r-pct #rLeft{font-family:var(--ui);font-size:9.5px;color:var(--r-sub);letter-spacing:0;white-space:nowrap}
+.r-p{margin-bottom:1.18em;font-family:var(--r-font,var(--serif));color:var(--r-ink);text-align:var(--r-align,left)}
+.sh-reset{justify-content:flex-end;padding:6px 20px 14px}
+.sh-reset .btn-line{width:100%}
+.toc-i .toc-p{font-family:var(--mono);font-size:9.5px;color:var(--r-sub);margin-left:auto;flex:none}
+.toc-now{display:flex;align-items:center;gap:10px;padding:2px 20px 12px}
+.toc-now .bar{flex:1;height:4px;border-radius:99px;background:var(--line);overflow:hidden}
+.toc-now .bar i{display:block;height:100%;background:var(--blood)}
+.toc-now span{font-family:var(--mono);font-size:10px;color:var(--ink-3);white-space:nowrap}
 .r-kicker{font-family:var(--mono);font-size:9px;letter-spacing:.24em;color:var(--r-sub);text-transform:uppercase}
 .r-h1{font-family:var(--serif);font-size:29px;line-height:1.24;letter-spacing:-.03em;font-weight:700;margin:12px 0 10px;text-wrap:balance}
 .r-h2{font-size:13px;color:var(--r-sub);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -998,6 +1011,7 @@ body[data-chrome="off"] .r-bottom{transform:translateY(112%);opacity:0}
 
 <!-- ============ reader ============ -->
 <section class="reader" id="reader" data-th="cream" aria-label="읽기" aria-hidden="true">
+  <div class="r-dim" id="rDim" aria-hidden="true"></div>
   <div class="r-bar r-top" id="rTop">
     <button class="icobtn" id="rBack" aria-label="나가기"><svg><use href="#i-back"/></svg></button>
     <div class="r-ttl"><b id="rTitle">—</b><span id="rChapter">—</span></div>
@@ -1023,7 +1037,7 @@ body[data-chrome="off"] .r-bottom{transform:translateY(112%);opacity:0}
     <div class="r-prog"><i id="rProg"></i></div>
     <div class="r-tools">
       <button class="icobtn" id="rToc" aria-label="목차"><svg><use href="#i-list"/></svg></button>
-      <div class="r-pct"><b id="rPct">0%</b><span id="rOf">—</span></div>
+      <div class="r-pct"><b id="rPct">0%</b><span id="rOf">—</span><span id="rLeft"></span></div>
       <button class="icobtn" id="rSet" aria-label="읽기 설정"><svg><use href="#i-type"/></svg></button>
     </div>
   </div>
@@ -1044,6 +1058,12 @@ body[data-chrome="off"] .r-bottom{transform:translateY(112%);opacity:0}
         </div>
       </div>
     </div>
+    <div class="sh-row"><div class="sh-l">밝기</div>
+      <div class="sh-c"><div class="marg"><span>어둡게</span><input type="range" id="setBright" min="30" max="100" step="5" aria-label="화면 밝기"><span>밝게</span></div></div>
+    </div>
+    <div class="sh-row"><div class="sh-l">본문 정렬</div>
+      <div class="sh-c"><div class="shtoggle" id="setAlign"><button data-al="left">왼쪽</button><button data-al="justify">양쪽</button></div></div>
+    </div>
     <div class="sh-row"><div class="sh-l">글씨</div>
       <div class="sh-c">
         <div class="shtoggle" id="setFont"><button data-f="serif">명조</button><button data-f="sans">고딕</button></div>
@@ -1062,6 +1082,7 @@ body[data-chrome="off"] .r-bottom{transform:translateY(112%);opacity:0}
       <div class="sh-l" style="flex:1 1 auto">몰입 모드</div>
       <button class="switch" id="setChrome" aria-label="상단·하단 바 숨기기"></button>
     </div>
+    <div class="sh-row sh-reset"><button type="button" class="btn-line btn-sm" id="setReset">읽기 설정 초기화</button></div>
   </div>
 </div>
 
@@ -1148,7 +1169,7 @@ function starsHTML(v,size){
 
 /* ---------------- settings ---------------- */
 var SET_KEY='ag.settings.v1';
-var DEFAULTS={uiTheme:'auto',theme:'cream',font:'serif',fs:18,lh:1.9,margin:22,chrome:false,seen:false};
+var DEFAULTS={uiTheme:'auto',theme:'cream',font:'serif',fs:18,lh:1.9,margin:22,chrome:false,seen:false,bright:100,align:'left'};
 var SET=Object.assign({},DEFAULTS);
 function loadSettings(){
   try{ var raw=JSON.parse(localStorage.getItem(SET_KEY)||'{}'); SET=Object.assign({},DEFAULTS,raw||{}); }catch(e){ SET=Object.assign({},DEFAULTS); }
@@ -2146,6 +2167,9 @@ function applyReaderSettings(){
   el.style.setProperty('--r-lh', String(th.lh));
   el.style.setProperty('--r-mx', th.margin+'px');
   el.style.setProperty('--r-font', th.font==='sans'?'var(--ui)':'var(--serif)');
+  el.style.setProperty('--r-align', th.align==='justify'?'justify':'left');
+  var dim=$('#rDim');
+  if(dim) dim.style.opacity=String(((100-clamp(Number(th.bright)||100,30,100))/100*0.7).toFixed(2));
   document.body.setAttribute('data-chrome', th.chrome?'off':'on');
   syncSettingUI();
 }
@@ -2158,6 +2182,8 @@ function syncSettingUI(){
   if(lv) lv.textContent=th.lh.toFixed(1);
   if(mg) mg.value=th.margin;
   if(cs) cs.classList.toggle('is-on',!!th.chrome);
+  var br=$('#setBright'); if(br) br.value=th.bright;
+  $$('#setAlign button').forEach(function(b){ b.classList.toggle('is-on',b.getAttribute('data-al')===th.align); });
 }
 
 function markKey(ci,pi){ return ci+':'+pi; }
@@ -2254,6 +2280,12 @@ function updateProgressUI(){
   $('#rProg').style.width=p.percent.toFixed(1)+'%';
   $('#rPct').textContent=Math.round(p.percent)+'%';
   $('#rOf').textContent=(S.reader.ch+1)+'/'+S.reader.work.chapters.length;
+  var left=$('#rLeft');
+  if(left){
+    var w=S.reader.work;
+    var mins=Math.ceil(minRead(w)*(100-p.percent)/100);
+    left.textContent = p.percent>=99.5 ? '다 읽었어요' : '약 '+Math.max(1,mins)+'분 남음';
+  }
 }
 function saveProgress(force){
   var w=S.reader.work; if(!w) return;
@@ -2467,12 +2499,16 @@ function toggleChrome(){
 
 function renderToc(){
   var w=S.reader.work; if(!w) return;
-  var p=S.progress[w.id];
-  $('#tocBody').innerHTML=w.chapters.map(function(c,i){
-    var read=p && (p.chapterIndex>i || (p.chapterIndex===i&&(p.percent||0)>=97));
-    return '<button class="toc-i'+(read?' is-read':'')+(i===S.reader.ch?' is-sel':'')+'" data-goto="'+i+'">'+
+  var p=S.progress[w.id], cur=computeProgress(), ci=S.reader.ch;
+  var head='<div class="toc-now"><span>이어 읽기</span><div class="bar"><i style="width:'+Math.round(cur.percent)+'%"></i></div><span>'+Math.round(cur.percent)+'%</span></div>';
+  $('#tocBody').innerHTML=head+w.chapters.map(function(c,i){
+    var read=!!(p && (p.chapterIndex>i || (p.finished && p.chapterIndex>=i)));
+    var now=i===ci;
+    var chars=0; c.paragraphs.forEach(function(pp){ chars+=plain(pp).length; });
+    var label=now ? Math.round(cur.ratio*100)+'%' : (read ? '읽음' : AG.num(chars)+'자');
+    return '<button class="toc-i'+(read?' is-read':'')+(now?' is-sel':'')+'" data-goto="'+i+'">'+
       '<span class="toc-no">'+(i+1<10?'0':'')+(i+1)+'</span><span class="toc-n">'+esc(c.title)+'</span>'+
-      '<span class="toc-l">'+(i===S.reader.ch?Math.round(computeProgress().percent)+'%':'')+'</span></button>';
+      '<span class="toc-p">'+label+'</span></button>';
   }).join('');
 }
 
@@ -2550,6 +2586,19 @@ function bind(){
     var th=cfg(); th.margin=+this.value; AG.saveSettings(); applyReaderSettings();
   });
   $('#setChrome').addEventListener('click',function(){ toggleChrome(); });
+  $('#setBright').addEventListener('input',function(){
+    var th=cfg(); th.bright=clamp(Number(this.value)||100,30,100); AG.saveSettings(); applyReaderSettings();
+  });
+  $('#setAlign').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    var th=cfg(); th.align=b.getAttribute('data-al')==='justify'?'justify':'left'; AG.saveSettings(); applyReaderSettings();
+  });
+  $('#setReset').addEventListener('click',function(){
+    var base={theme:'cream',font:'serif',fs:18,lh:1.9,margin:22,chrome:false,bright:100,align:'left'};
+    var th=cfg(); Object.keys(base).forEach(function(k){ th[k]=base[k]; });
+    AG.saveSettings(); applyReaderSettings();
+    toast('읽기 설정을 기본값으로 돌렸습니다');
+  });
   $('#shToc').addEventListener('click',function(e){
     var b=e.target.closest('[data-goto]'); if(!b) return;
     bootstrap.Offcanvas.getOrCreateInstance($('#shToc')).hide();
