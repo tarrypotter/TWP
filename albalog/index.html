@@ -2234,7 +2234,7 @@ function saveShift(){
       name:sk.name.slice(0,40),
       payType:sk.payType,
       wage:sk.payType==='hourly'?sk.wage:Math.round(sk.wage||state.settings.defaultWage),
-      dailyPay:sk.payType==='daily'?sk.dailyPay:sk.dailyPay,
+      dailyPay:sk.dailyPay,
       tax:sk.tax,
       night:sk.payType==='hourly'&&sk.night,
       holiday:sk.payType==='hourly'&&sk.holiday,
@@ -2670,7 +2670,7 @@ function sheetSettings(){
   h+='</div>';
   h+='<div class="hr"></div>';
   h+='<div class="f"><div class="f-label">계산 기준</div>'
-    +'<div class="note" style="margin-top:0">· 2026 최저시급 10,320원<br>· 주휴수당: 주 15시간 이상이면 8시간분(주 40시간 기준)<br>· 야간수당: 22:00~06:00 시급의 0.5배 추가<br>· 휴일근로: 8시간까지 0.5배 추가, 초과분 1배 추가<br>· 4대보험: 2026년 근로자 부담(국민연금 4.75%·건강보험 3.595%·장기요양·고용보험 0.9%)<br>· 3.3%: 소득세 3% + 지방소득세 0.3%</div>'
+    +'<div class="note" style="margin-top:0">· 2026 최저시급 10,320원<br>· 주휴수당: 주 15시간 이상이면 8시간분(주 40시간 기준)<br>· 야간수당: 22:00~06:00 시급의 0.5배 추가<br>· 휴일근로: 8시간까지 0.5배 추가, 초과분 1배 추가<br>· 4대보험: 2026년 근로자 부담(국민연금 4.75%·건강보험 3.595%·장기요양·고용보험 0.9%)<br>· 3.3%: 소득세 3% + 지방소득세 0.3%<br>· 단기 알바: 시급제는 시급·야간·휴일로, 일급제는 일급 그대로 계산해요</div>'
     +'<div class="note">실제 급여명세서와는 사업장 신고·정산 방식에 따라 차이가 날 수 있어요.</div></div>';
   h+='<button class="link-danger" data-act="resetAll">모든 데이터 지우기</button>';
   h+='<div class="note" style="text-align:center;margin-top:6px">알바로그 v4.4 · tarrypotter</div>';
