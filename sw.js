@@ -1,14 +1,15 @@
-/* TWP hub — offline cache (root app only)
+/* TWP hub — offline cache (root hub + portfolio page)
    주의: /TWP/cafe/, /TWP/novel/ 등 하위 앱은 각자의 서비스워커(scope)를 가진다.
    이 SW는 루트 허브의 자산에만 개입하고, 나머지 요청은 절대 가로채지 않는다. */
-const CACHE = 'twp-hub-v1';
+const CACHE = 'twp-hub-v3';
 const CORE = [
   './', './index.html', './manifest.json',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png',
-  './icon-maskable-512.png', './favicon-32.png'
+  './icon-maskable-512.png', './favicon-32.png',
+  './portfolio/', './portfolio/index.html'
 ];
 // 루트 앱의 자산만 이 SW가 처리한다 (하위 앱 경로 제외)
-const OWN = /^\/TWP\/(index\.html)?(\?.*)?(#.*)?$/;
+const OWN = /^\/TWP\/(?:(?:index\.html)?|portfolio\/(?:index\.html)?)$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -35,7 +36,7 @@ self.addEventListener('fetch', (e) => {
   // (하위 앱 경로·다른 오리진 CDN은 브라우저/각 앱의 SW가 처리)
   if (url.origin !== self.location.origin) return;
   if (!OWN.test(url.pathname) && !/\.(png|json)$/.test(url.pathname)) return;
-  if (/\/TWP\/(cafe|novel|albalog|cardduel|draftxi|abyssblade|moneylog|medical|medical-archive|portfolio)\//.test(url.pathname)) return;
+  if (/\/TWP\/(cafe|novel|albalog|cardduel|draftxi|abyssblade|moneylog|medical|medical-archive)\//.test(url.pathname)) return;
 
   // 문서: 네트워크 우선, 실패 시 캐시
   if (req.mode === 'navigate' || req.destination === 'document') {
