@@ -2348,7 +2348,8 @@ function sheetSettings(){
   for(var d=1;d<=31;d++) h+='<option value="'+d+'"'+(state.settings.payday===d?' selected':'')+'>매월 '+d+'일</option>';
   h+='</select></div>';
   h+='<div class="f"><div class="f-label">알림</div>'
-    +'<div class="trow"><div class="tx"><div class="tt">근무 확인 알림</div><div class="td">예상 근무가 지나 자동으로 기록되면 브라우저 알림으로도 알려드려요. 앱 안 확인 카드는 항상 떠요.</div></div>'+notifySettingBtn()+'</div></div>';
+    +'<div class="trow"><div class="tx"><div class="tt">근무 확인 알림</div><div class="td">자동 기록되면 브라우저 알림으로도 알려드려요.</div></div>'+notifySettingBtn()+'</div>'
+    +'<div class="note">확인 카드는 앱을 열 때마다 떠요. 브라우저 알림은 보조 수단이에요.'+((('Notification' in window)&&Notification.permission==='denied')?' 브라우저 설정에서 알림을 허용하면 켜져요.':'')+'</div></div>';
   h+='<div class="f"><div class="f-label">데이터</div>';
   h+='<button class="btn btn-ghost" data-act="exportData" style="margin-bottom:8px">'+svg('down')+'백업 파일 만들기 (JSON)</button>';
   h+='<label class="btn btn-ghost" style="cursor:pointer">'+svg('up')+'백업에서 복원<input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></label>';
