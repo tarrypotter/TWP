@@ -180,6 +180,46 @@ main::-webkit-scrollbar{width:0;height:0}
 .plan-mid .t{font-size:12px; color:var(--ink2); margin-top:2px}
 .plan-mid .t .tag{color:var(--plan); font-weight:650; margin-left:5px; font-size:11.5px}
 .plan-pay{font-size:13.5px; font-weight:650; color:var(--ink2); letter-spacing:-.2px; flex:none}
+button.plan-row:active{background:#FAFBFD}
+
+/* 지난 예상 근무 확인 */
+.ack{
+  margin-top:12px; padding:13px 14px 13px; border-radius:var(--r);
+  background:#F1F5FF; border:1px solid #D7E1FB;
+}
+.ack-top{display:flex; align-items:flex-start; gap:10px}
+.ack-ic{
+  width:30px; height:30px; border-radius:10px; background:var(--accent); color:#fff; flex:none;
+  display:inline-flex; align-items:center; justify-content:center; margin-top:1px;
+}
+.ack-ic svg{width:17px; height:17px}
+.ack-tx{flex:1; min-width:0}
+.ack-t{font-size:14px; font-weight:750; letter-spacing:-.3px; color:#15224B; line-height:1.35}
+.ack-d{font-size:11.5px; color:#5D6E95; margin-top:3px; line-height:1.5; letter-spacing:-.05px; word-break:keep-all}
+.ack-x{
+  width:32px; height:32px; flex:none; margin:-5px -6px 0 0; border-radius:9px;
+  display:inline-flex; align-items:center; justify-content:center; color:#8391B3;
+}
+.ack-x:active{background:#E3EAFB}
+.ack-x svg{width:15px; height:15px}
+.ack-list{margin-top:9px; border-top:1px solid #DCE5FA}
+.ack-row{display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:9px 0; border-bottom:1px solid #E3EAFA}
+.ack-row:active{opacity:.6}
+.ack-row .d{width:60px; flex:none; font-size:12.5px; font-weight:700; color:#33436B; letter-spacing:-.2px; white-space:nowrap}
+.ack-row .d small{font-size:10.5px; font-weight:650; color:#7C8AAE; margin-left:4px}
+.ack-row .m{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
+.ack-row .n{font-size:13px; font-weight:650; color:var(--ink); letter-spacing:-.2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ack-row .n .badge-arch{background:#E4EAF8}
+.ack-row .t{font-size:11px; color:#5D6E95; letter-spacing:-.05px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ack-row .go{width:15px; height:15px; flex:none; color:#93A1C2; display:inline-flex; align-items:center; justify-content:center}
+.ack-row .go svg{width:15px; height:15px}
+.ack-more{font-size:11px; color:#7C8AAE; padding:8px 0 2px; letter-spacing:-.05px}
+.ack-ok{
+  width:100%; height:44px; margin-top:11px; border-radius:12px; background:var(--accent); color:#fff;
+  font-size:14px; font-weight:700; letter-spacing:-.2px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+}
+.ack-ok:active{background:var(--accent-2)}
+.ack-ok svg{width:16px; height:16px}
 
 /* 빈 상태 */
 .empty{padding:26px 8px 22px; text-align:center}
@@ -383,6 +423,10 @@ main::-webkit-scrollbar{width:0;height:0}
 .hr{height:1px; background:var(--line); margin:16px 0 0}
 .link-danger{display:block; width:100%; text-align:center; height:46px; color:var(--neg); font-size:13.5px; font-weight:650; margin-top:10px; border-radius:12px}
 .link-danger:active{background:#FBEEEC}
+.mini-btn{height:36px; padding:0 13px; border-radius:10px; background:var(--soft); color:var(--accent-2); font-size:12.5px; font-weight:700; flex:none; letter-spacing:-.1px}
+.mini-btn:active{background:#DEE6FD}
+.mini-note{font-size:11.5px; color:var(--ink3); font-weight:650; flex:none; white-space:nowrap}
+.mini-note.on{color:var(--pos)}
 
 /* 퇴사한 알바 */
 .badge-arch{
@@ -658,9 +702,124 @@ function weeklyPay(job, shifts, win, wage){
   return pay;
 }
 
+/* ================= 예상 근무 자동 완료 =================
+   퇴근 시각이 지나면(자정 넘긴 익일 퇴근 포함) 예상 근무를 실제 근무 기록으로 옮깁니다.
+   판정: 예상 근무 날짜 + 출근~퇴근 시각(퇴근<=출근이면 다음 날) <= 지금 */
+var AUTO_CATCHUP_DAYS=45;
+function shiftEndAt(date,start,end){
+  var r=shiftRange(start,end);
+  if(!r) return null;
+  var d=parseYmd(date);
+  if(isNaN(d.getTime())) return null;
+  d.setHours(0,0,0,0);
+  return d.getTime()+r.e*60000;
+}
+function logExistsOn(jobId,date){
+  return state.logs.some(function(l){ return l.jobId===jobId && l.date===date; });
+}
+function makeAutoLog(jobId,date,start,end,breakMin,holiday){
+  return {id:uid('lg'),jobId:jobId,date:date,start:start,end:end,
+    breakMin:(breakMin===undefined?null:breakMin),holiday:!!holiday,auto:true,autoOk:false};
+}
+function autoCompletePass(){
+  var now=Date.now();
+  var created=[];
+  var planChanged=false;
+  var r=state.running;
+
+  /* 1) 직접 넣어 둔 예상 근무 */
+  var keep=[];
+  state.plans.forEach(function(p){
+    var endAt=shiftEndAt(p.date,p.start,p.end);
+    if(endAt===null || endAt>now){ keep.push(p); return; }
+    /* 출근을 눌러 둔 상태면 퇴근 기록을 기다림 */
+    if(r && r.jobId===p.jobId && r.date===p.date){ keep.push(p); return; }
+    /* 같은 날 같은 알바 기록이 이미 있으면 예상은 비움 */
+    planChanged=true;
+    if(logExistsOn(p.jobId,p.date)) return;
+    var log=makeAutoLog(p.jobId,p.date,p.start,p.end,p.breakMin,p.holiday);
+    state.logs.push(log); created.push(log);
+  });
+  if(planChanged) state.plans=keep;
+
+  /* 2) 고정 일정: 마지막 점검 뒤 지나간 근무일도 기록으로 (최대 45일) */
+  var last=state.settings.lastAutoCheck?Date.parse(state.settings.lastAutoCheck):NaN;
+  var today0=new Date(); today0.setHours(0,0,0,0);
+  if(!isFinite(last) || last>now) last=today0.getTime();
+  last=Math.max(last, now-AUTO_CATCHUP_DAYS*86400000);
+  var fromDate=ymd(new Date(last-86400000));   /* 자정 넘김 퇴근까지 보려고 하루 앞부터 */
+  var today=todayStr();
+  activeJobs().forEach(function(job){
+    if(job.mode==='flex' || !job.weekdays.length || !job.startTime || !job.endTime) return;
+    for(var ds=fromDate; ds<=today; ds=addDays(ds,1)){
+      if(job.endDate && ds>job.endDate) break;
+      if(job.weekdays.indexOf(parseYmd(ds).getDay())<0) continue;
+      var endAt=shiftEndAt(ds,job.startTime,job.endTime);
+      if(endAt===null || endAt<=last || endAt>now) continue;
+      if(r && r.jobId===job.id && r.date===ds) continue;
+      if(logExistsOn(job.id,ds)) continue;
+      if(state.plans.some(function(p){ return p.jobId===job.id && p.date===ds; })) continue;
+      var lg=makeAutoLog(job.id,ds,job.startTime,job.endTime,null,false);
+      state.logs.push(lg); created.push(lg);
+    }
+  });
+
+  state.settings.lastAutoCheck=new Date(now).toISOString();
+  if(created.length) save();
+  return created;
+}
+/* 확인 전인 자동 완료 기록 */
+function pendingAutoLogs(){
+  return state.logs.filter(function(l){ return l.auto && !l.autoOk; }).sort(function(a,b){
+    if(a.date!==b.date) return a.date<b.date?-1:1;
+    return (hhmmToMin(a.start)||0)-(hhmmToMin(b.start)||0);
+  });
+}
+function autoCheckCard(){
+  var items=pendingAutoLogs();
+  if(!items.length || ui.autoHide) return '';
+  var shown=items.slice(0,3);
+  var h='<section class="ack" aria-label="지난 예상 근무 확인">';
+  h+='<div class="ack-top"><span class="ack-ic">'+svg('check')+'</span><div class="ack-tx">'
+    +'<div class="ack-t">지난 예상 근무 '+items.length+'건, 예상대로 했나요?</div>'
+    +'<div class="ack-d">퇴근 시각이 지나 자동으로 근무 완료 처리했어요. 다르면 눌러서 고치거나 지울 수 있어요.</div></div>'
+    +'<button class="ack-x" data-act="autoLater" aria-label="이번에만 닫기">'+svg('x')+'</button></div>';
+  h+='<div class="ack-list">';
+  shown.forEach(function(l){
+    var d=parseYmd(l.date);
+    var r=shiftRange(l.start,l.end);
+    h+='<button class="ack-row" data-act="editShift" data-id="'+esc(l.id)+'">'
+      +'<span class="d">'+(d.getMonth()+1)+'/'+d.getDate()+'<small>'+WD[d.getDay()]+'</small></span>'
+      +'<span class="m"><span class="n">'+jobNameHTML(l.jobId)+'</span><span class="t">'+l.start+'~'+l.end+(r&&r.next?' (익일)':'')+' · 눌러서 수정</span></span>'
+      +'<span class="go">'+svg('arrow')+'</span></button>';
+  });
+  h+='</div>';
+  if(items.length>3) h+='<div class="ack-more">외 '+(items.length-3)+'건은 달력에서도 확인할 수 있어요</div>';
+  h+='<button class="ack-ok" data-act="autoOk">'+svg('check')+'예상대로 했어요</button>';
+  h+='</section>';
+  return h;
+}
+/* 브라우저 알림(보조). 권한이 있을 때만 */
+function pushAutoNotice(n){
+  try{
+    if(!('Notification' in window) || Notification.permission!=='granted') return;
+    var title='알바로그 · 예상 근무 확인';
+    var body='지난 예상 근무 '+n+'건을 근무 완료로 기록했어요. 예상대로 했는지 확인해 주세요.';
+    function fallback(){ try{ new Notification(title,{body:body,icon:'./icon-192.png'}); }catch(e){} }
+    if(navigator.serviceWorker && navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(reg){
+        if(reg && reg.showNotification){
+          try{ reg.showNotification(title,{body:body,tag:'albalog-autocheck',icon:'./icon-192.png',badge:'./icon-192.png',data:{url:'./'}}); }
+          catch(e){ fallback(); }
+        }else fallback();
+      }).catch(fallback);
+    }else fallback();
+  }catch(e){}
+}
+
 /* ================= 저장 ================= */
 function emptyState(){
-  return {v:4, settings:{basis:'month',payday:25,showPlan:true,defaultWage:MIN_WAGE}, jobs:[], logs:[], plans:[], running:null};
+  return {v:4, settings:{basis:'month',payday:25,showPlan:true,defaultWage:MIN_WAGE,lastAutoCheck:''}, jobs:[], logs:[], plans:[], running:null};
 }
 var state=emptyState();
 
@@ -723,7 +882,9 @@ function normShift(x, idmap){
     start:minToHhmm(a),
     end:minToHhmm(b),
     breakMin:(x.breakMin===null||x.breakMin===undefined||x.breakMin==='')?null:Math.max(0,Math.round(Number(x.breakMin)||0)),
-    holiday:!!x.holiday
+    holiday:!!x.holiday,
+    auto:!!x.auto,
+    autoOk:!!x.autoOk
   };
 }
 function normalizeState(raw){
@@ -734,6 +895,7 @@ function normalizeState(raw){
   out.settings.payday = clamp(Math.round(num(st.payday,25)),1,31);
   out.settings.showPlan = st.showPlan!==false;
   out.settings.defaultWage = Math.round(num(st.defaultWage,MIN_WAGE))||MIN_WAGE;
+  out.settings.lastAutoCheck = (typeof st.lastAutoCheck==='string' && isFinite(Date.parse(st.lastAutoCheck))) ? st.lastAutoCheck : '';
 
   var rawJobs = Array.isArray(s.jobs)?s.jobs:(Array.isArray(s.workplaces)?s.workplaces:[]);
   var idmap={};
@@ -784,7 +946,7 @@ function save(){
 load();
 /* ================= UI 상태 ================= */
 var PALETTE=['#2A55E8','#0E7A57','#B4551F','#7B3FB8','#0B7C99','#96700F'];
-var ui={tab:'home', y:0, m:0, cy:0, cm:0, payOffset:0, planAll:false, archOpen:false, editing:null};
+var ui={tab:'home', y:0, m:0, cy:0, cm:0, payOffset:0, planAll:false, archOpen:false, editing:null, autoHide:false};
 
 function jobById(id){
   if(!id) return null;
@@ -954,6 +1116,7 @@ function svg(name){
     list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="17.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
     cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="16" rx="2.4"/><path d="M3.5 9.6h17M8.2 3.2v3.2M15.8 3.2v3.2"/></svg>',
     check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7"/></svg>',
+    x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     chevL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>',
     chevR:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg>',
     arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
@@ -1003,6 +1166,7 @@ function viewHome(){
   var h='';
   h+='<div class="view">';
   h+=pbar();
+  h+=autoCheckCard();
   /* 히어로 */
   h+='<section class="hero">';
   h+='<div class="hero-top"><div class="hero-label">'+heroLabel+'</div>';
@@ -1086,11 +1250,12 @@ function viewHome(){
       var shown=ui.planAll?plans:plans.slice(0,5);
       shown.forEach(function(x){
         var dd=parseYmd(x.p.date);
-        h+='<div class="plan-row">';
+        var ptag=x.p.id?'button':'div';
+        h+='<'+ptag+' class="plan-row"'+(x.p.id?' data-act="editPlan" data-id="'+esc(x.p.id)+'"':'')+'>';
         h+='<div class="plan-date"><div class="d">'+dd.getDate()+'</div><div class="w">'+WD[dd.getDay()]+'</div></div>';
         h+='<div class="plan-mid"><div class="n">'+esc(jobLabel(x.g.job?x.g.job.id:''))+'</div><div class="t">'+x.p.start+'~'+x.p.end+(shiftRange(x.p.start,x.p.end)&&shiftRange(x.p.start,x.p.end).next?' (익일)':'')+(x.p.auto?'<span class="tag">· 고정 일정</span>':'<span class="tag">· 직접 추가</span>')+'</div></div>';
         h+='<div class="plan-pay">'+won(x.pay)+'</div>';
-        h+='</div>';
+        h+='</'+ptag+'>';
       });
       if(plans.length>5){
         h+='<div class="plan-row" style="justify-content:center"><button class="btn btn-ghost btn-sm" data-act="togglePlanAll">'+(ui.planAll?'접기':'예상 '+(plans.length-5)+'건 더 보기')+'</button></div>';
@@ -1100,7 +1265,7 @@ function viewHome(){
     }
     h+='</div>';
     h+='<div class="btn-row"><button class="btn btn-ghost" data-act="newPlan">'+svg('plus')+'예정 근무 추가</button><button class="btn btn-ghost" data-act="multiPlan" aria-label="여러 날 예정 근무 넣기">'+svg('cal')+'여러 날</button></div>';
-    h+='<div class="note">'+(hasFixed?'고정 일정은 오늘 이후 날짜를 자동으로 채워요. ':'')+'유동 근무는 달력에서 날짜를 누르거나 <b>여러 날</b>로 한 번에 예정 근무를 넣어요. 퇴근 기록을 남기면 그날 예상은 빠지고 실제 기록으로 바뀝니다. 주휴수당은 실제 근무가 15시간을 넘는 주에 붙습니다.</div>';
+    h+='<div class="note">'+(hasFixed?'고정 일정은 오늘 이후 날짜를 자동으로 채워요. ':'')+'유동 근무는 달력에서 날짜를 누르거나 <b>여러 날</b>로 한 번에 예정 근무를 넣어요. 퇴근 시각이 지나면 그 예상은 자동으로 근무 기록이 되고, 위 확인 카드에서 예상대로 했는지 체크할 수 있어요. 주휴수당은 실제 근무가 15시간을 넘는 주에 붙습니다.</div>';
   }
   if(hasJobs && !showPlan){
     h+='<div class="note" style="margin:18px 2px 0">예상 근무를 빼고 실제 기록만 계산하고 있어요. 위 스위치를 켜면 남은 근무까지 더해 보여줘요.</div>';
@@ -1151,8 +1316,9 @@ function topbarHTML(){
 }
 function tabsHTML(){
   var t=ui.tab;
+  var pending=pendingAutoLogs().length>0;
   function b(id,label,icon){
-    return '<button class="'+(t===id?'on':'')+'" data-act="tab" data-id="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svg(icon)+(id==='clock'&&state.running?'<span class="badge-dot"></span>':'')+'<span>'+label+'</span></button>';
+    return '<button class="'+(t===id?'on':'')+'" data-act="tab" data-id="'+id+'" aria-current="'+(t===id?'page':'false')+'">'+svg(icon)+(id==='clock'&&state.running?'<span class="badge-dot"></span>':'')+(id==='home'&&pending&&(t!=='home'||ui.autoHide)?'<span class="badge-dot" style="background:var(--accent)"></span>':'')+'<span>'+label+'</span></button>';
   }
   return b('home','급여','home')+b('clock','출퇴근','clock')+b('jobs','알바','bag');
 }
@@ -1184,7 +1350,15 @@ function countUp(el,from,to){
   requestAnimationFrame(step);
 }
 function goTab(id){
-  if(ui.tab===id){ document.getElementById('main').scrollTop=0; return; }
+  if(ui.tab===id){
+    if(id==='home'){
+      document.getElementById('main').scrollTop=0;
+      if(ui.autoHide){ ui.autoHide=false; render(); }
+      return;
+    }
+    document.getElementById('main').scrollTop=0; return;
+  }
+  if(id==='home') ui.autoHide=false;
   ui.tab=id;
   render();
   document.getElementById('main').scrollTop=0;
@@ -1802,7 +1976,7 @@ function saveShift(){
   var id=ui.draft&&ui.draft.id;
   if(id){
     var l=findLog(id);
-    if(l){ l.jobId=jid; l.date=date; l.start=st; l.end=en; l.breakMin=br; l.holiday=hol; }
+    if(l){ l.jobId=jid; l.date=date; l.start=st; l.end=en; l.breakMin=br; l.holiday=hol; if(l.auto) l.autoOk=true; }
   }else{
     state.logs.push({id:uid('lg'),jobId:jid,date:date,start:st,end:en,breakMin:br,holiday:hol});
   }
@@ -2157,6 +2331,13 @@ function cancelRun(){
 }
 
 /* ---------- 설정 ---------- */
+function notifySettingBtn(){
+  if(!('Notification' in window)) return '<span class="mini-note">지원 안 함</span>';
+  var p=Notification.permission;
+  if(p==='granted') return '<span class="mini-note on">켜짐</span>';
+  if(p==='denied') return '<span class="mini-note">차단됨</span>';
+  return '<button class="mini-btn" data-act="notifyOn">허용</button>';
+}
 function sheetSettings(){
   var h='';
   h+='<div class="f"><div class="f-label">정산 기준</div><div class="seg">'
@@ -2166,6 +2347,8 @@ function sheetSettings(){
   h+='<div class="f"><div class="f-label">기본 급여일 <span class="hint">새 알바 기본값</span></div><select class="in" id="setPayday">';
   for(var d=1;d<=31;d++) h+='<option value="'+d+'"'+(state.settings.payday===d?' selected':'')+'>매월 '+d+'일</option>';
   h+='</select></div>';
+  h+='<div class="f"><div class="f-label">알림</div>'
+    +'<div class="trow"><div class="tx"><div class="tt">근무 확인 알림</div><div class="td">예상 근무가 지나 자동으로 기록되면 브라우저 알림으로도 알려드려요. 앱 안 확인 카드는 항상 떠요.</div></div>'+notifySettingBtn()+'</div></div>';
   h+='<div class="f"><div class="f-label">데이터</div>';
   h+='<button class="btn btn-ghost" data-act="exportData" style="margin-bottom:8px">'+svg('down')+'백업 파일 만들기 (JSON)</button>';
   h+='<label class="btn btn-ghost" style="cursor:pointer">'+svg('up')+'백업에서 복원<input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></label>';
@@ -2176,7 +2359,7 @@ function sheetSettings(){
     +'<div class="note" style="margin-top:0">· 2026 최저시급 10,320원<br>· 주휴수당: 주 15시간 이상이면 8시간분(주 40시간 기준)<br>· 야간수당: 22:00~06:00 시급의 0.5배 추가<br>· 휴일근로: 8시간까지 0.5배 추가, 초과분 1배 추가<br>· 4대보험: 2026년 근로자 부담(국민연금 4.75%·건강보험 3.595%·장기요양·고용보험 0.9%)<br>· 3.3%: 소득세 3% + 지방소득세 0.3%</div>'
     +'<div class="note">실제 급여명세서와는 사업장 신고·정산 방식에 따라 차이가 날 수 있어요.</div></div>';
   h+='<button class="link-danger" data-act="resetAll">모든 데이터 지우기</button>';
-  h+='<div class="note" style="text-align:center;margin-top:6px">알바로그 v4.2 · tarrypotter</div>';
+  h+='<div class="note" style="text-align:center;margin-top:6px">알바로그 v4.3 · tarrypotter</div>';
   openSheet('설정', h, '');
 }
 function exportData(){
@@ -2304,6 +2487,25 @@ function act(name, id, el){
     case 'savePlan': savePlan(); break;
     case 'deletePlan': deletePlan(id); break;
     case 'planJobChange': planPreview(); break;
+    case 'editPlan': sheetPlan(id); break;
+
+    case 'autoOk': {
+      var an=0;
+      state.logs.forEach(function(l){ if(l.auto && !l.autoOk){ l.autoOk=true; an++; } });
+      if(!an) break;
+      save(); lastHeroAmt=null; render();
+      toast(an+'건 확인 완료');
+      break;
+    }
+    case 'autoLater': ui.autoHide=true; render(); break;
+    case 'notifyOn': {
+      if(!('Notification' in window)){ toast('이 브라우저는 알림을 지원하지 않아요'); break; }
+      Notification.requestPermission().then(function(p){
+        if(sheetOpen()) sheetSettings();
+        toast(p==='granted'?'브라우저 알림을 켰어요':'알림 권한이 허용되지 않았어요');
+      }).catch(function(){ toast('알림 권한을 요청하지 못했어요'); });
+      break;
+    }
 
     case 'multiPlan': sheetMultiPlan(); break;
     case 'multiPrev': { var mp=ui.multiM-1; if(mp<1){ mp=12; ui.multiY--; } ui.multiM=mp; renderMultiGrid(); break; }
@@ -2466,6 +2668,18 @@ function tick(){
   if(todayStr()!==lastDay){ lastDay=todayStr(); render(); }
 }
 function updateRunUI(){ tick(); }
+/* 예상 근무 자동 완료 점검: 앱을 다시 열었을 때·화면으로 돌아왔을 때·주기 태스크 */
+function autoCheckNow(){
+  if(document.hidden) return false;
+  var created=autoCompletePass();
+  if(!created.length) return false;
+  lastHeroAmt=null;
+  render();
+  toast('지난 예상 근무 '+created.length+'건을 근무 완료로 기록했어요');
+  pushAutoNotice(created.length);
+  return true;
+}
+function autoTick(){ tick(); autoCheckNow(); }
 
 /* ================= 시작 ================= */
 function init(){
@@ -2476,8 +2690,11 @@ function init(){
   }else{
     ui.y=t.getFullYear(); ui.m=t.getMonth()+1;
   }
+  autoCompletePass();          /* 앱을 열었을 때 바로 반영 */
   render();
-  setInterval(tick, 20000);
+  setInterval(autoTick, 20000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) autoCheckNow(); });
+  window.addEventListener('focus', function(){ autoCheckNow(); });
 }
 /* 확대 차단 */
 document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});

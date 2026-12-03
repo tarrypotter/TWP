@@ -4,7 +4,7 @@
    - 캐시 이름은 알바로그 전용 접두사(albalog-v4-)를 써서 루트 허브 캐시(twp-hub-*)와 섞이지 않습니다.
    - 화면(HTML)은 네트워크 우선 → 새 배포가 바로 뜨고, 끊기면 캐시로 엽니다.
    - 아이콘·manifest 같은 고정 자산은 캐시 우선 + 뒤에서 갱신합니다. */
-const VERSION = '4.2.0';
+const VERSION = '4.3.0';
 const CACHE = 'albalog-v4-shell-' + VERSION;
 const SHELL = [
   './',
@@ -43,6 +43,18 @@ async function put(req, res) {
   if (!res || !res.ok || res.type === 'opaque') return;
   try { const cache = await caches.open(CACHE); await cache.put(req, res); } catch (e) { }
 }
+
+/* 브라우저 알림(보조) — 누르면 알바로그로 돌아옵니다 */
+self.addEventListener('notificationclick', (event) => {
+  try { event.notification.close(); } catch (e) { }
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.indexOf(self.registration.scope) === 0) { try { await c.focus(); } catch (e) { } return; }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow('./');
+  })());
+});
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
